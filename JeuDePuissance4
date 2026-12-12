@@ -1,96 +1,173 @@
-#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
-/* Étape 1 : définir les dimensions et le symbole d'une case vide. */
-#define LIGNES 6
-#define COLONNES 7
-#define VIDE '.'
+#define ROWS 6
+#define COLS 7
+#define EMPTY ' '
 
-void initialise_board(char board[LIGNES][COLONNES]);
-void print_board(char board[LIGNES][COLONNES]);
-int player_turn(char board[LIGNES][COLONNES], char player_n);
-int win_check(char board[LIGNES][COLONNES], char player_n);
+void initialise_board(char board[ROWS][COLS]);
+void print_board(char board[ROWS][COLS]);
+void player_turn(char board[ROWS][COLS], char player_n, int *end_game);
+int win_check(char board[ROWS][COLS], char player_n);
 
-int main(void)
+int main()
 {
-    char board[LIGNES][COLONNES];
-    char player_1 = 'a', player_2 = 'b';
-    int turn_count = 0;
-    /* Étape 2 : remplir la grille de cases vides, puis l'afficher. */
+    char board[ROWS][COLS];
+    char player_1 = 'X', player_2 = 'O';
+    int turn_count = 0, end_game = 0;
+
     initialise_board(board);
     print_board(board);
-    /* Étape 3 : alterner les joueurs après chaque coup valide. */
-    while (turn_count < LIGNES * COLONNES) {
-        char joueur = (turn_count % 2 == 0) ? player_1 : player_2;
-        /* Si l'entrée est fermée, arrêter la partie sans compter de coup. */
-        if (!player_turn(board, joueur)) {
-            puts("\nPartie interrompue.");
-            return 0;
-        }
+
+    while (end_game == 0)
+    {
+        if (turn_count % 2 == 0)
+            player_turn(board, player_1, &end_game);
+        else
+            player_turn(board, player_2, &end_game);
+
         turn_count++;
-        print_board(board);
-        /* Tester la victoire avant le match nul : le dernier coup peut gagner. */
-        if (win_check(board, joueur)) {
-            printf("Le joueur %c a gagné !\n", joueur);
-            return 0;
+
+        if (end_game == 0 && turn_count == ROWS * COLS)
+        {
+            printf("\Tableau Pein. Match Null\n");
+            end_game = 1;
         }
     }
-    /* On arrive ici seulement si toutes les cases sont occupées sans victoire. */
-    puts("Match nul !");
+
     return 0;
 }
 
-void initialise_board(char board[LIGNES][COLONNES])
+void initialise_board(char board[ROWS][COLS])
 {
-    /* L'indice 0 désigne la ligne du haut. On initialise chaque case. */
-    for (int i = 0; i < LIGNES; i++) {
-        for (int j = 0; j < COLONNES; j++) {
-            board[i][j] = VIDE;
-        }
-    }
+    int i, j;
+
+    for (j = 0; j < ROWS; j++)
+        for (i = 0; i < COLS; i++)
+            board[j][i] = EMPTY;
 }
-void print_board(char board[LIGNES][COLONNES])
+
+void print_board(char board[ROWS][COLS])
 {
-    /* Afficher la grille de haut en bas, puis numéroter les colonnes. */
-    for (int i = 0; i < LIGNES; i++) {
-        for (int j = 0; j < COLONNES; j++) {
-            printf("|%c", board[i][j]);
-        }
-        puts("|");
+    int i, j;
+
+    printf("\n");
+    for (i = 0; i < COLS; i++)
+        printf("  %d ", i + 1);          // Nombre de column
+    printf("\n");
+
+    for (j = ROWS - 1; j >= 0; j--)      // Afficher de haut en bas
+    {
+        for (i = 0; i < COLS; i++)
+            printf("+---");
+        printf("+\n");
+
+        for (i = 0; i < COLS; i++)
+            printf("| %c ", board[j][i]);
+        printf("|\n");
     }
-    for (int j = 1; j <= COLONNES; j++) {
-        printf(" %d", j);
-    }
-    puts("\n");
+
+    for (i = 0; i < COLS; i++)
+        printf("+---");
+    printf("+\n");
 }
-int player_turn(char board[LIGNES][COLONNES], char player_n)
+
+void player_turn(char board[ROWS][COLS], char player_n, int *end_game)
 {
-    char saisie[64];
-    /* Étape 4 : recommencer la saisie tant qu'aucun jeton n'a été posé. */
-    for (;;) {
-        printf("Joueur %c, choisissez une colonne (1-%d) : ", player_n, COLONNES);
-        fflush(stdout);
-        if (fgets(saisie, sizeof saisie, stdin) == NULL) {
-            return 0;
+    int j, column;
+    int turn = 0;
+
+    while (turn == 0)
+    {
+        printf("\nJoueur %c - Choisir de column (1-%d): ", player_n, COLS);
+
+        if (scanf("%d", &column) != 1)   // Valeur saisie n'est pas un entier
+        {
+            while (getchar() != '\n');   // Reinitialiser le compteur
+            printf("Invalide.\n");
+            continue;
         }
-        /* Si la ligne ne tient pas dans le tableau, vider le reste et réessayer. */
-        if (strchr(saisie, '\n') == NULL && !feof(stdin)) {
-            int c;
-            while ((c = getchar()) != '\n' && c != EOF) {
-                /* Ignorer le reste de la ligne. */
+
+        if (column < 1 || column > COLS) // Vérifier que la colonne existe
+        {
+            printf("Invalide.\n");
+            continue;
+        }
+
+        column--;   // Convertir en indice de tableau (qui commence à 0)
+
+        if (board[ROWS - 1][column] != EMPTY)  // Vérifier si la colonne est pleine
+        {
+            printf("Ce Column est deja rempli. Faut choisir un autre.\n");
+            continue;
+        }
+
+        for (j = 0; j < ROWS; j++)       // Chercher la première case vide en partant du bas
+        {
+            if (board[j][column] == EMPTY)
+            {
+                board[j][column] = player_n;
+                turn = 1;   // Le tour est terminé
+                print_board(board);
+
+                if (win_check(board, player_n) == 1)  // Verifier si la condition de victoire est remplie
+                {
+                    printf("\nJoueur %c gagne!\n", player_n);
+                    *end_game = 1;
+                }
+                break;
             }
-            puts("Saisie trop longue.");
-            continue;
         }
-        while (isspace((unsigned char)*fin)) {
-            fin++;
+    }
+}
+
+int win_check(char board[ROWS][COLS], char player_n)
+{
+    int i, j, temp_i, temp_j, is_four, direction;
+    int directions[8][2] =
+    {
+        { -1,  0}, // North
+        { -1,  1}, // North-East
+        {  0,  1}, // East
+        {  1,  1}, // South-East
+        {  1,  0}, // South
+        {  1, -1}, // South-West
+        {  0, -1}, // West
+        { -1, -1}, // North-West
+    };
+
+    for (j = 0; j < ROWS; j++) // Parcourir toute la grille avec deux boucles imbriquées
+    {
+        for (i = 0; i < COLS; i++)
+        {
+            if (board[j][i] == player_n)
+            {
+                for (direction = 0; direction < 8; direction++)       // Parcourir les directions autour de ce pion
+                {
+                    temp_i = i;
+                    temp_j = j;
+
+                    for (is_four = 1; is_four < 4; is_four++)  // Regarder sur la longueur de 4 pions alignés
+                    {
+                        temp_i += directions[direction][1];
+                        temp_j += directions[direction][0];
+
+
+                        if (temp_i < 0 || temp_i >= COLS ||      // Vérifier les limites AVANT de lire le tableau
+                            temp_j < 0 || temp_j >= ROWS ||
+                            board[temp_j][temp_i] != player_n)
+                        {
+                            break;
+                        }
+                        else if (is_four == 3)    // 4 pions alignés
+                        {
+                            return 1;
+                        }
+                    }
+                }
+            }
         }
-        if (*fin != '\0' || choix < 1 || choix > COLONNES) {
-            printf("Entrez un entier de 1 à %d.\n", COLONNES);
-            continue;
-        }
-        /* Les colonnes affichées vont de 1 à 7, les indices de 0 à 6. */
-        int colonne = (int)choix - 1;
-        /* Partir du bas : le jeton tombe dans la première case vide. */
+    }
+    return 0;
+}
+
